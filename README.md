@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Finanalysis - Market Data Analysis Platform
 
 A comprehensive Python platform for analyzing financial market data with interactive visualizations. This project provides modular components for data loading, price analysis, portfolio tracking, technical signals, and output generation with extensive automated testing and a modern Streamlit dashboard.
@@ -279,3 +280,6 @@ For questions or issues, please:
 ---
 
 **Note**: This is a proof-of-concept tool for educational and research purposes. Always verify results and consider risk management when making investment decisions.
+=======
+# finanalysis
+>>>>>>> 96099cc665a62d212545103289de9a80a8a547f3
