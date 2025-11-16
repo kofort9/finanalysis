@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import List, Dict, Optional
 import yaml
 
-from ..models import EtfConfig
+from models import EtfConfig
 
 
 def load_etf_configs(config_path: Path) -> List[EtfConfig]:
