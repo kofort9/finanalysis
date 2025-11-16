@@ -1,0 +1,95 @@
+# ETF Universe Configuration
+# Starting from 2025-01-01
+
+etfs:
+  # China / EM Internet & Consumer
+  - symbol: KWEB
+    name: KraneShares CSI China Internet ETF
+    region: China
+    sector_group: Internet
+    theme: China/EM Internet
+    currency: USD
+    active: true
+
+  - symbol: EMQQ
+    name: Emerging Markets Internet & Ecommerce ETF
+    region: EM
+    sector_group: Internet
+    theme: China/EM Internet
+    currency: USD
+    active: true
+
+  # Emerging / Global Tech & Clean / Small Caps
+  - symbol: VWO
+    name: Vanguard FTSE Emerging Markets ETF
+    region: EM
+    sector_group: EM Broad
+    theme: Emerging/Global Tech
+    currency: USD
+    active: true
+
+  - symbol: FEMS
+    name: First Trust Emerging Markets Small Cap AlphaDEX
+    region: EM
+    sector_group: Small Cap
+    theme: Emerging/Global Tech
+    currency: USD
+    active: true
+
+  - symbol: CTEC
+    name: Global X CleanTech ETF
+    region: Global
+    sector_group: CleanTech
+    theme: Emerging/Global Tech
+    currency: USD
+    active: true
+
+  - symbol: ROBO
+    name: ROBO Global Robotics and Automation Index ETF
+    region: Global
+    sector_group: Tech
+    theme: Emerging/Global Tech
+    currency: USD
+    active: true
+
+  # US Tech / Benchmarks
+  - symbol: QQQ
+    name: Invesco QQQ Trust (Nasdaq-100)
+    region: US
+    sector_group: Tech
+    theme: US Tech
+    currency: USD
+    active: true
+
+  - symbol: VGT
+    name: Vanguard Information Technology ETF
+    region: US
+    sector_group: Tech
+    theme: US Tech
+    currency: USD
+    active: true
+
+  - symbol: XLK
+    name: Technology Select Sector SPDR Fund
+    region: US
+    sector_group: Tech
+    theme: US Tech
+    currency: USD
+    active: true
+
+  - symbol: SPY
+    name: SPDR S&P 500 ETF Trust
+    region: US
+    sector_group: Benchmark
+    theme: US Tech
+    currency: USD
+    active: true
+
+  # EU Tech
+  - symbol: ITEC.L
+    name: iShares S&P 500 Information Technology Sector UCITS ETF
+    region: EU
+    sector_group: Tech
+    theme: EU Tech
+    currency: USD
+    active: true

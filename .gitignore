@@ -136,6 +136,9 @@ output/
 !requirements.txt
 !pytest.ini
 
+# ETF Monitor cache
+etf_monitor/data/cache/
+
 # IDE
 .vscode/
 .idea/
