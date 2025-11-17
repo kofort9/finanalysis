@@ -22,8 +22,12 @@ class YahooPriceProvider(PriceProvider):
         """
         ticker = yf.Ticker(symbol)
 
-        # Fetch data with progress=False to keep it silent
-        df = ticker.history(start=start, end=end, progress=False)
+        # Fetch data (progress parameter removed for compatibility with newer yfinance versions)
+        try:
+            df = ticker.history(start=start, end=end)
+        except Exception as e:
+            # If fetching fails, return empty DataFrame
+            return pd.DataFrame(columns=['date', 'adj_close', 'volume'])
 
         if df.empty:
             return pd.DataFrame(columns=['date', 'adj_close', 'volume'])

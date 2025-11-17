@@ -85,8 +85,8 @@ class TestStreamlitUI:
         # Wait for charts to load
         time.sleep(3)
 
-        # Check for chart heading
-        expect(page.get_by_text("Normalized Performance")).to_be_visible()
+        # Check for chart heading (includes emoji)
+        expect(page.get_by_text("📊 Normalized Performance")).to_be_visible()
 
     def test_summary_statistics_table_displays(self, page: Page, streamlit_app):
         """Test that summary statistics table is displayed."""
@@ -95,8 +95,8 @@ class TestStreamlitUI:
 
         time.sleep(3)
 
-        # Check for table heading
-        expect(page.get_by_text("Summary Statistics")).to_be_visible()
+        # Check for table heading (includes emoji)
+        expect(page.get_by_text("📋 Summary Statistics")).to_be_visible()
 
     def test_percentage_change_chart_displays(self, page: Page, streamlit_app):
         """Test that percentage change bar chart is displayed."""
@@ -105,8 +105,8 @@ class TestStreamlitUI:
 
         time.sleep(3)
 
-        # Check for bar chart heading
-        expect(page.get_by_text("Percentage Change Comparison")).to_be_visible()
+        # Check for bar chart heading (includes emoji)
+        expect(page.get_by_text("📊 Percentage Change Comparison")).to_be_visible()
 
     def test_etf_selection_updates_display(self, page: Page, streamlit_app):
         """Test that changing ETF selection updates the charts."""
@@ -170,9 +170,9 @@ class TestStreamlitUI:
         time.sleep(3)
 
         # Verify initial state
-        expect(page.get_by_text("ETF Monitor Dashboard")).to_be_visible()
-        expect(page.get_by_text("Normalized Performance")).to_be_visible()
-        expect(page.get_by_text("Summary Statistics")).to_be_visible()
+        expect(page.get_by_text("📈 ETF Monitor Dashboard")).to_be_visible()
+        expect(page.get_by_text("📊 Normalized Performance")).to_be_visible()
+        expect(page.get_by_text("📋 Summary Statistics")).to_be_visible()
 
         # Note: Actual interaction with Streamlit widgets requires
         # understanding the specific DOM structure. These tests provide
