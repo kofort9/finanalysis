@@ -338,23 +338,336 @@ def render_enhanced_summary_table(metrics_df):
     )
 
 
-def main():
-    st.set_page_config(
-        page_title="ETF Monitor Dashboard",
-        page_icon="📈",
-        layout="wide"
+def render_sector_analysis_page(provider, store, etf_configs, etf_lookup):
+    """Render sector/theme analysis page."""
+    st.title("🎯 Sector Analysis")
+    st.markdown("*Deep dive into ETF performance by sector/theme*")
+
+    # Group ETFs by theme
+    themes = {}
+    for etf in etf_configs:
+        if etf.theme not in themes:
+            themes[etf.theme] = []
+        themes[etf.theme].append(etf)
+
+    # Theme selector
+    selected_theme = st.selectbox(
+        "Select Sector/Theme to Analyze",
+        options=sorted(themes.keys()),
+        help="Choose a sector to see detailed breakdown"
     )
 
+    # Date range for sector analysis
+    col1, col2 = st.columns(2)
+    with col1:
+        start_date = st.date_input(
+            "Start Date",
+            value=GLOBAL_START_DATE,
+            min_value=GLOBAL_START_DATE,
+            max_value=GLOBAL_END_DATE
+        )
+    with col2:
+        end_date = st.date_input(
+            "End Date",
+            value=GLOBAL_END_DATE,
+            min_value=GLOBAL_START_DATE,
+            max_value=GLOBAL_END_DATE
+        )
+
+    if start_date > end_date:
+        st.error("⚠️ Start date must be before end date")
+        return
+
+    st.markdown("---")
+
+    # Get ETFs in selected theme
+    theme_etfs = themes[selected_theme]
+    st.subheader(f"📊 {selected_theme} ({len(theme_etfs)} ETFs)")
+
+    # Display ETF list
+    with st.expander("📋 ETFs in this sector", expanded=True):
+        etf_info = []
+        for etf in theme_etfs:
+            etf_info.append({
+                'Symbol': etf.symbol,
+                'Name': etf.name,
+                'Region': etf.region
+            })
+        st.dataframe(pd.DataFrame(etf_info), use_container_width=True, hide_index=True)
+
+    # Load data for all ETFs in theme
+    with st.spinner(f"Loading data for {selected_theme}..."):
+        data_dict = {}
+        for etf in theme_etfs:
+            try:
+                df = store.refresh(etf.symbol, GLOBAL_START_DATE, GLOBAL_END_DATE)
+                mask = (df['date'].dt.date >= start_date) & (df['date'].dt.date <= end_date)
+                df_filtered = df[mask].copy()
+                if not df_filtered.empty:
+                    data_dict[etf.symbol] = df_filtered
+            except Exception as e:
+                st.warning(f"⚠️ Could not load data for {etf.symbol}: {str(e)}")
+
+    if not data_dict:
+        st.warning("⚠️ No data available for this sector")
+        return
+
+    # Create performance chart
+    st.subheader("📈 Sector Performance Comparison")
+    fig = go.Figure()
+
+    for symbol, df in data_dict.items():
+        normalized = normalize_series(df)
+        etf = etf_lookup[symbol]
+
+        fig.add_trace(go.Scatter(
+            x=df['date'],
+            y=normalized,
+            mode='lines',
+            name=symbol,
+            line=dict(width=2),
+            hovertemplate=(
+                f"<b>{symbol}</b><br>"
+                f"{etf.name}<br>"
+                f"Date: %{{x}}<br>"
+                f"Value: %{{y:.2f}}<br>"
+                f"<extra></extra>"
+            )
+        ))
+
+    fig.update_layout(
+        xaxis_title="Date",
+        yaxis_title="Normalized Value (Base = 100)",
+        hovermode='x unified',
+        height=500,
+        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
+
+    # Sector statistics
+    st.subheader("📊 Sector Statistics")
+
+    metrics_data = []
+    for symbol, df in data_dict.items():
+        etf = etf_lookup[symbol]
+        pct_change = compute_percent_change(df)
+        max_dd = compute_max_drawdown(df)
+
+        metrics_data.append({
+            'Symbol': symbol,
+            'Name': etf.name,
+            'Region': etf.region,
+            '% Change': pct_change,
+            'Max Drawdown': max_dd,
+            'Current Price': df['adj_close'].iloc[-1] if not df.empty else 0
+        })
+
+    metrics_df = pd.DataFrame(metrics_data).sort_values('% Change', ascending=False)
+
+    # Display metrics
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        avg_change = metrics_df['% Change'].mean()
+        st.metric("Average Change", f"{avg_change:+.2f}%")
+    with col2:
+        best = metrics_df.iloc[0]
+        st.metric("Top Performer", best['Symbol'], f"{best['% Change']:+.2f}%")
+    with col3:
+        worst = metrics_df.iloc[-1]
+        st.metric("Worst Performer", worst['Symbol'], f"{worst['% Change']:+.2f}%")
+    with col4:
+        avg_dd = metrics_df['Max Drawdown'].mean()
+        st.metric("Avg Drawdown", f"{avg_dd:.2f}%")
+
+    # Detailed table
+    st.markdown("**Detailed Metrics**")
+    display_df = metrics_df.copy()
+    display_df['% Change'] = display_df['% Change'].apply(lambda x: f"{x:+.2f}%")
+    display_df['Max Drawdown'] = display_df['Max Drawdown'].apply(lambda x: f"{x:.2f}%")
+    display_df['Current Price'] = display_df['Current Price'].apply(lambda x: f"${x:.2f}")
+
+    st.dataframe(display_df, use_container_width=True, hide_index=True)
+
+
+def render_etf_deep_dive_page(provider, store, etf_configs, etf_lookup):
+    """Render individual ETF deep dive page."""
+    st.title("🔍 ETF Deep Dive")
+    st.markdown("*Detailed analysis of individual ETF performance*")
+
+    # ETF selector
+    etf_symbols = [etf.symbol for etf in etf_configs]
+    selected_symbol = st.selectbox(
+        "Select ETF for Deep Dive",
+        options=etf_symbols,
+        format_func=lambda x: f"{x} - {etf_lookup[x].name}",
+        help="Choose an ETF to see detailed analysis"
+    )
+
+    etf = etf_lookup[selected_symbol]
+
+    # Display ETF info
+    st.markdown("---")
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        st.metric("Symbol", etf.symbol)
+    with col2:
+        st.metric("Theme", etf.theme)
+    with col3:
+        st.metric("Region", etf.region)
+
+    st.markdown(f"**Full Name:** {etf.name}")
+
+    # Date range
+    st.markdown("---")
+    col1, col2 = st.columns(2)
+    with col1:
+        start_date = st.date_input(
+            "Analysis Start Date",
+            value=GLOBAL_START_DATE,
+            min_value=GLOBAL_START_DATE,
+            max_value=GLOBAL_END_DATE,
+            key="dd_start"
+        )
+    with col2:
+        end_date = st.date_input(
+            "Analysis End Date",
+            value=GLOBAL_END_DATE,
+            min_value=GLOBAL_START_DATE,
+            max_value=GLOBAL_END_DATE,
+            key="dd_end"
+        )
+
+    if start_date > end_date:
+        st.error("⚠️ Start date must be before end date")
+        return
+
+    # Load data
+    with st.spinner(f"Loading detailed data for {selected_symbol}..."):
+        try:
+            df = store.refresh(selected_symbol, GLOBAL_START_DATE, GLOBAL_END_DATE)
+            mask = (df['date'].dt.date >= start_date) & (df['date'].dt.date <= end_date)
+            df_filtered = df[mask].copy()
+
+            if df_filtered.empty:
+                st.warning("⚠️ No data available for selected date range")
+                return
+
+        except Exception as e:
+            st.error(f"❌ Error loading data: {str(e)}")
+            return
+
+    # Calculate metrics
+    pct_change = compute_percent_change(df_filtered)
+    max_dd = compute_max_drawdown(df_filtered)
+    normalized = normalize_series(df_filtered)
+
+    # Key metrics
+    st.subheader("📊 Key Performance Metrics")
+    metric_cols = st.columns(5)
+
+    with metric_cols[0]:
+        st.metric("% Change", f"{pct_change:+.2f}%")
+    with metric_cols[1]:
+        st.metric("Max Drawdown", f"{max_dd:.2f}%")
+    with metric_cols[2]:
+        current_price = df_filtered['adj_close'].iloc[-1]
+        st.metric("Current Price", f"${current_price:.2f}")
+    with metric_cols[3]:
+        start_price = df_filtered['adj_close'].iloc[0]
+        st.metric("Start Price", f"${start_price:.2f}")
+    with metric_cols[4]:
+        avg_volume = df_filtered['volume'].mean()
+        st.metric("Avg Volume", f"{avg_volume/1e6:.2f}M")
+
+    # Price chart
+    st.subheader("📈 Price History")
+    fig_price = go.Figure()
+
+    fig_price.add_trace(go.Scatter(
+        x=df_filtered['date'],
+        y=df_filtered['adj_close'],
+        mode='lines',
+        name='Adjusted Close',
+        line=dict(color=THEME_COLORS.get(etf.theme, '#007acc'), width=2),
+        fill='tozeroy',
+        fillcolor=f"rgba(0, 122, 204, 0.1)"
+    ))
+
+    fig_price.update_layout(
+        xaxis_title="Date",
+        yaxis_title="Price ($)",
+        height=400,
+        showlegend=False,
+        hovermode='x unified'
+    )
+
+    st.plotly_chart(fig_price, use_container_width=True)
+
+    # Normalized performance
+    st.subheader("📊 Normalized Performance")
+    fig_norm = go.Figure()
+
+    fig_norm.add_trace(go.Scatter(
+        x=df_filtered['date'],
+        y=normalized,
+        mode='lines',
+        name='Normalized',
+        line=dict(color='#38ce3c', width=2)
+    ))
+
+    fig_norm.update_layout(
+        xaxis_title="Date",
+        yaxis_title="Normalized Value (Base = 100)",
+        height=350,
+        showlegend=False,
+        hovermode='x unified'
+    )
+
+    st.plotly_chart(fig_norm, use_container_width=True)
+
+    # Volume chart
+    st.subheader("📊 Trading Volume")
+    fig_volume = go.Figure()
+
+    fig_volume.add_trace(go.Bar(
+        x=df_filtered['date'],
+        y=df_filtered['volume'],
+        name='Volume',
+        marker_color='#007acc'
+    ))
+
+    fig_volume.update_layout(
+        xaxis_title="Date",
+        yaxis_title="Volume",
+        height=300,
+        showlegend=False
+    )
+
+    st.plotly_chart(fig_volume, use_container_width=True)
+
+    # Statistical summary
+    st.subheader("📋 Statistical Summary")
+
+    stats_data = {
+        'Metric': ['Mean Price', 'Median Price', 'Std Dev', 'Min Price', 'Max Price', 'Total Volume'],
+        'Value': [
+            f"${df_filtered['adj_close'].mean():.2f}",
+            f"${df_filtered['adj_close'].median():.2f}",
+            f"${df_filtered['adj_close'].std():.2f}",
+            f"${df_filtered['adj_close'].min():.2f}",
+            f"${df_filtered['adj_close'].max():.2f}",
+            f"{df_filtered['volume'].sum()/1e9:.2f}B"
+        ]
+    }
+
+    st.dataframe(pd.DataFrame(stats_data), use_container_width=True, hide_index=True)
+
+
+def render_dashboard_page(provider, store, etf_configs, etf_lookup):
+    """Render main dashboard page (original functionality)."""
     st.title("📈 ETF Monitor Dashboard")
     st.markdown("*Track and visualize ETF performance with advanced analytics*")
-
-    # Initialize data providers
-    provider = YahooPriceProvider()
-    store = PriceStore(CACHE_DIR, provider)
-
-    # Load ETF configs
-    etf_configs = get_all_etfs(CONFIG_PATH)
-    etf_lookup = get_etf_lookup(CONFIG_PATH)
 
     # Render sidebar and get selections
     selected_symbols, start_date, end_date = render_sidebar(etf_configs, etf_lookup)
@@ -506,6 +819,40 @@ def main():
         fig_bar.update_yaxes(showgrid=True, gridwidth=1, gridcolor='rgba(128,128,128,0.2)')
 
         st.plotly_chart(fig_bar, use_container_width=True)
+
+
+def main():
+    st.set_page_config(
+        page_title="ETF Monitor Dashboard",
+        page_icon="📈",
+        layout="wide"
+    )
+
+    # Initialize data providers
+    provider = YahooPriceProvider()
+    store = PriceStore(CACHE_DIR, provider)
+
+    # Load ETF configs
+    etf_configs = get_all_etfs(CONFIG_PATH)
+    etf_lookup = get_etf_lookup(CONFIG_PATH)
+
+    # Page navigation in sidebar
+    st.sidebar.title("📍 Navigation")
+    page = st.sidebar.radio(
+        "Select Page",
+        ["📊 Dashboard", "🎯 Sector Analysis", "🔍 ETF Deep Dive"],
+        help="Navigate between different analysis views"
+    )
+
+    st.sidebar.markdown("---")
+
+    # Render selected page
+    if page == "📊 Dashboard":
+        render_dashboard_page(provider, store, etf_configs, etf_lookup)
+    elif page == "🎯 Sector Analysis":
+        render_sector_analysis_page(provider, store, etf_configs, etf_lookup)
+    elif page == "🔍 ETF Deep Dive":
+        render_etf_deep_dive_page(provider, store, etf_configs, etf_lookup)
 
 
 if __name__ == "__main__":
